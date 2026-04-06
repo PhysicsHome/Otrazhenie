@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор отражения света</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        .tab-btn.active {
+            background-color: #4f46e5;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        canvas {
+            background-color: #111827;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8">
+        <header class="text-center mb-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-indigo-600 dark:text-indigo-400">Симулятор отражения света</h1>
+            <p class="text-gray-600 dark:text-gray-400 mt-2">Исследуйте явление отражения света с помощью интерактивных симуляций.</p>
+        </header>
+
+        <div class="flex flex-wrap justify-center gap-2 md:gap-4 mb-6 border-b border-gray-200 dark:border-gray-700 pb-4">
+            <button class="tab-btn active text-sm md:text-base font-semibold px-4 py-2 rounded-lg transition-all duration-300 hover:bg-indigo-100 dark:hover:bg-gray-700" onclick="switchTab(event, 'lawOfReflection')">1. Закон отражения</button>
+            <button class="tab-btn text-sm md:text-base font-semibold px-4 py-2 rounded-lg transition-all duration-300 hover:bg-indigo-100 dark:hover:bg-gray-700" onclick="switchTab(event, 'specularDiffuse')">2. Виды отражения</button>
+            <button class="tab-btn text-sm md:text-base font-semibold px-4 py-2 rounded-lg transition-all duration-300 hover:bg-indigo-100 dark:hover:bg-gray-700" onclick="switchTab(event, 'planeMirror')">3. Изображение в плоском зеркале</button>
+        </div>
+
+        <div id="simulation-container">
+            <div id="lawOfReflection" class="tab-content active">
+                <p class="text-center mb-4 text-gray-700 dark:text-gray-300">Перемещайте ползунок, чтобы изменять угол падения света и наблюдать за углом отражения.</p>
+                <canvas id="canvas1" width="800" height="500"></canvas>
+                <div class="mt-4 flex flex-col md:flex-row items-center justify-center gap-4">
+                    <label for="angle-slider" class="font-medium">Угол падения: <span id="angle-value" class="font-bold text-indigo-500">45°</span></label>
+                    <input id="angle-slider" type="range" min="0" max="85" value="45" class="w-full md:w-64 accent-indigo-600">
+                </div>
+            </div>
+
+            <div id="specularDiffuse" class="tab-content">
+                 <p class="text-center mb-4 text-gray-700 dark:text-gray-300">Посмотрите разницу между отражением от гладкой зеркальной поверхности и шероховатой поверхности.</p>
+                <canvas id="canvas2" width="800" height="500"></canvas>
+                <div class="mt-4 flex justify-center gap-4">
+                    <button id="specular-btn" class="px-5 py-2.5 font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-gray-700 dark:hover:bg-gray-600 text-indigo-600 dark:text-indigo-300 rounded-lg text-sm">Зеркальное отражение</button>
+                    <button id="diffuse-btn" class="px-5 py-2.5 font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-gray-700 dark:hover:bg-gray-600 text-indigo-600 dark:text-indigo-300 rounded-lg text-sm">Диффузное отражение</button>
+                </div>
+            </div>
+
+            <div id="planeMirror" class="tab-content">
+                <p class="text-center mb-4 text-gray-700 dark:text-gray-300">Перемещайте свечу и наблюдайте, как меняется её виртуальное изображение в зеркале.</p>
+                <canvas id="canvas3" width="800" height="500"></canvas>
+            </div>
+        </div>
+    </div>
+
+<script>
+    function switchTab(event, tabName) {
+        const tabContents = document.getElementsByClassName('tab-content');
+        for (let i = 0; i < tabContents.length; i++) {
+            tabContents[i].classList.remove('active');
+        }
+
+        const tabButtons = document.getElementsByClassName('tab-btn');
+        for (let i = 0; i < tabButtons.length; i++) {
+            tabButtons[i].classList.remove('active');
+        }
+
+        document.getElementById(tabName).classList.add('active');
+        event.currentTarget.classList.add('active');
+        
+        if (tabName === 'lawOfReflection') initPart1();
+        else if (tabName === 'specularDiffuse') initPart2();
+        else if (tabName === 'planeMirror') initPart3();
+    }
+
+    const canvas1 = document.getElementById('canvas1');
+    const ctx1 = canvas1.getContext('2d');
+    const angleSlider = document.getElementById('angle-slider');
+    const angleValue = document.getElementById('angle-value');
+
+    function initPart1() {
+        resizeCanvas(canvas1);
+        drawPart1();
+    }
+
+    angleSlider.addEventListener('input', () => {
+        angleValue.textContent = `${angleSlider.value}°`;
+        drawPart1();
+    });
+    
+    function drawPart1() {
+        ctx1.clearRect(0, 0, canvas1.width, canvas1.height);
+        
+        const centerX = canvas1.width / 2;
+        const centerY = canvas1.height * 0.75;
+        const mirrorWidth = canvas1.width * 0.8;
+        const rayLength = Math.min(canvas1.width, canvas1.height) * 0.6;
+
+        ctx1.fillStyle = '#9ca3af';
+        ctx1.fillRect(centerX - mirrorWidth / 2, centerY, mirrorWidth, 5);
+        ctx1.strokeStyle = '#6b7280';
+        ctx1.beginPath();
+        for(let i=0; i<mirrorWidth; i+=10){
+            ctx1.moveTo(centerX - mirrorWidth/2 + i, centerY+5);
+            ctx1.lineTo(centerX - mirrorWidth/2 + i-5, centerY+10);
+        }
+        ctx1.stroke();
+
+        ctx1.beginPath();
+        ctx1.setLineDash([5, 5]);
+        ctx1.strokeStyle = '#a5b4fc';
+        ctx1.moveTo(centerX, centerY);
+        ctx1.lineTo(centerX, centerY - rayLength * 0.8);
+        ctx1.stroke();
+        ctx1.setLineDash([]);
+
+        const angle = parseInt(angleSlider.value);
+        const angleRad = angle * Math.PI / 180;
+
+        const incidentEndX = centerX - rayLength * Math.sin(angleRad);
+        const incidentEndY = centerY - rayLength * Math.cos(angleRad);
+        drawArrow(ctx1, incidentEndX, incidentEndY, centerX, centerY, '#facc15', 3);
+
+        const reflectedEndX = centerX + rayLength * Math.sin(angleRad);
+        const reflectedEndY = centerY - rayLength * Math.cos(angleRad);
+        drawArrow(ctx1, centerX, centerY, reflectedEndX, reflectedEndY, '#22c55e', 3);
+
+        drawProtractor(ctx1, centerX, centerY, rayLength * 0.7);
+
+        ctx1.fillStyle = '#fef08a';
+        ctx1.textAlign = 'center';
+        ctx1.font = '16px Inter';
+        ctx1.beginPath();
+        ctx1.arc(centerX, centerY, 40, -Math.PI / 2 - angleRad, -Math.PI / 2);
+        ctx1.stroke();
+        ctx1.fillText(`${angle}°`, centerX - 55, centerY - 20);
+
+        ctx1.beginPath();
+        ctx1.arc(centerX, centerY, 40, -Math.PI / 2, -Math.PI / 2 + angleRad);
+        ctx1.stroke();
+        ctx1.fillText(`${angle}°`, centerX + 55, centerY - 20);
+        
+        ctx1.fillStyle = 'white';
+        ctx1.font = '14px Inter';
+        ctx1.fillText('Падающий луч', incidentEndX - 40, incidentEndY - 15);
+        ctx1.fillText('Отражённый луч', reflectedEndX + 50, reflectedEndY - 15);
+        ctx1.fillText('Нормаль', centerX + 40, centerY - rayLength * 0.7 + 20);
+        ctx1.fillText('Зеркало', centerX, centerY + 30);
+    }
+
+    function drawProtractor(ctx, cx, cy, radius) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, Math.PI, 0);
+        ctx.stroke();
+
+        for (let i = 0; i <= 180; i += 10) {
+            const angleRad = i * Math.PI / 180;
+            const startX = cx + radius * Math.cos(angleRad + Math.PI);
+            const startY = cy - radius * Math.sin(angleRad);
+            const endX = cx + (radius - (i % 30 === 0 ? 15 : 8)) * Math.cos(angleRad + Math.PI);
+            const endY = cy - (radius - (i % 30 === 0 ? 15 : 8)) * Math.sin(angleRad);
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+
+            if (i % 30 === 0 && i !== 0 && i !== 180) {
+                 const textX = cx + (radius - 25) * Math.cos(angleRad + Math.PI);
+                 const textY = cy - (radius - 25) * Math.sin(angleRad);
+                 ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+                 ctx.font = '10px Inter';
+                 ctx.fillText(i, textX, textY);
+            }
+        }
+    }
+
+    const canvas2 = document.getElementById('canvas2');
+    const ctx2 = canvas2.getContext('2d');
+    let reflectionType = 'specular';
+
+    document.getElementById('specular-btn').addEventListener('click', () => {
+        reflectionType = 'specular';
+        drawPart2();
+    });
+    document.getElementById('diffuse-btn').addEventListener('click', () => {
+        reflectionType = 'diffuse';
+        drawPart2();
+    });
+
+    function initPart2() {
+        resizeCanvas(canvas2);
+        drawPart2();
+    }
+    
+    function drawPart2() {
+        ctx2.clearRect(0, 0, canvas2.width, canvas2.height);
+        
+        const surfaceY = canvas2.height * 0.8;
+        const incidentAngle = 40 * Math.PI / 180;
+
+        ctx2.strokeStyle = '#cbd5e1';
+        ctx2.lineWidth = 4;
+        ctx2.beginPath();
+        ctx2.moveTo(0, surfaceY);
+        if (reflectionType === 'specular') {
+            ctx2.lineTo(canvas2.width, surfaceY);
+        } else {
+            for (let i = 0; i <= canvas2.width; i += 5) {
+                ctx2.lineTo(i, surfaceY + Math.random() * 8 - 4);
+            }
+        }
+        ctx2.stroke();
+        ctx2.lineWidth = 1;
+
+        const numRays = 10;
+        for (let i = 0; i < numRays; i++) {
+            const startX = canvas2.width * (0.1 + (i * 0.8) / numRays);
+            const endY = surfaceY;
+            const endX = startX + (endY / Math.tan(incidentAngle));
+            
+            drawArrow(ctx2, endX, 0, startX, endY, '#facc15', 2);
+            
+            if (reflectionType === 'specular') {
+                const reflectEndX = startX - (endY / Math.tan(incidentAngle));
+                drawArrow(ctx2, startX, endY, reflectEndX, 0, '#22c55e', 2);
+            } else {
+                const randomAngle = (Math.PI / 2) + (Math.random() - 0.5) * Math.PI * 0.8;
+                const reflectEndX = startX + (endY / Math.tan(randomAngle));
+                 drawArrow(ctx2, startX, endY, reflectEndX, 0, '#22c55e', 2);
+            }
+        }
+        
+        ctx2.fillStyle = 'white';
+        ctx2.font = '20px Inter';
+        ctx2.textAlign = 'center';
+        const title = reflectionType === 'specular' ? 'Зеркальное отражение (гладкая поверхность)' : 'Диффузное отражение (шероховатая поверхность)';
+        ctx2.fillText(title, canvas2.width / 2, 40);
+    }
+
+    const canvas3 = document.getElementById('canvas3');
+    const ctx3 = canvas3.getContext('2d');
+    
+    let objectPos = { x: 200, y: 300 };
+    let isDragging = false;
+    
+    function initPart3() {
+        resizeCanvas(canvas3);
+        
+        objectPos = { 
+            x: canvas3.width * 0.25, 
+            y: canvas3.height / 2 
+        };
+        
+        canvas3.addEventListener('pointerdown', e => {
+            const rect = canvas3.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            if (Math.abs(mouseX - objectPos.x) < 20 && Math.abs(mouseY - objectPos.y) < 50) {
+                isDragging = true;
+            }
+        });
+        
+        canvas3.addEventListener('pointermove', e => {
+            if (isDragging) {
+                const rect = canvas3.getBoundingClientRect();
+                const mirrorX = canvas3.width / 2;
+                let newX = e.clientX - rect.left;
+                if (newX > mirrorX - 20) newX = mirrorX - 20;
+                objectPos.x = newX;
+                objectPos.y = e.clientY - rect.top;
+                drawPart3();
+            }
+        });
+
+        canvas3.addEventListener('pointerup', () => { isDragging = false; });
+        canvas3.addEventListener('pointerleave', () => { isDragging = false; });
+        
+        drawPart3();
+    }
+    
+    function drawPart3() {
+        ctx3.clearRect(0, 0, canvas3.width, canvas3.height);
+        
+        const mirrorX = canvas3.width / 2;
+        const flameHeight = 20;
+        const candleHeight = 60;
+        
+        ctx3.fillStyle = '#9ca3af';
+        ctx3.fillRect(mirrorX - 2, 0, 4, canvas3.height);
+        ctx3.strokeStyle = '#6b7280';
+        ctx3.beginPath();
+        for(let i=0; i<canvas3.height; i+=10){
+            ctx3.moveTo(mirrorX+2, i);
+            ctx3.lineTo(mirrorX+7, i+5);
+        }
+        ctx3.stroke();
+
+        drawCandle(ctx3, objectPos.x, objectPos.y, candleHeight, flameHeight, '#f87171', '#facc15');
+
+        const imageX = mirrorX + (mirrorX - objectPos.x);
+        drawCandle(ctx3, imageX, objectPos.y, candleHeight, flameHeight, 'rgba(248, 113, 113, 0.5)', 'rgba(250, 204, 21, 0.5)');
+        
+        const objectFlameTip = { x: objectPos.x, y: objectPos.y - candleHeight / 2 - flameHeight };
+        const imageFlameTip = { x: imageX, y: objectPos.y - candleHeight / 2 - flameHeight };
+
+        const rayPointsOnMirror = [canvas3.height * 0.2, canvas3.height * 0.8];
+
+        rayPointsOnMirror.forEach(pointY => {
+            drawArrow(ctx3, objectFlameTip.x, objectFlameTip.y, mirrorX, pointY, '#a78bfa', 2);
+            
+            const dx = mirrorX - objectFlameTip.x;
+            const dy = pointY - objectFlameTip.y;
+            const angle = Math.atan2(dy, dx);
+            const reflectedAngle = Math.PI - angle;
+            const endX = mirrorX + canvas3.width * Math.cos(reflectedAngle);
+            const endY = pointY + canvas3.width * Math.sin(reflectedAngle);
+            drawArrow(ctx3, mirrorX, pointY, endX, endY, '#818cf8', 2);
+
+            ctx3.beginPath();
+            ctx3.setLineDash([5, 10]);
+            ctx3.strokeStyle = 'rgba(129, 140, 248, 0.7)';
+            ctx3.lineWidth = 2;
+            ctx3.moveTo(mirrorX, pointY);
+            ctx3.lineTo(imageFlameTip.x, imageFlameTip.y);
+            ctx3.stroke();
+            ctx3.setLineDash([]);
+        });
+        
+        ctx3.fillStyle = 'white';
+        ctx3.font = '16px Inter';
+        ctx3.textAlign = 'center';
+        ctx3.fillText('Предмет', objectPos.x, objectPos.y + candleHeight / 2 + 20);
+        ctx3.fillText('Виртуальное изображение', imageX, objectPos.y + candleHeight / 2 + 20);
+    }
+    
+    function drawCandle(ctx, x, y, cHeight, fHeight, cColor, fColor) {
+        ctx.fillStyle = cColor;
+        ctx.fillRect(x - 10, y - cHeight/2, 20, cHeight);
+
+        ctx.fillStyle = fColor;
+        ctx.beginPath();
+        ctx.moveTo(x, y - cHeight/2);
+        ctx.ellipse(x, y - cHeight/2 - fHeight, 8, fHeight, 0, Math.PI, 0, true);
+        ctx.closePath();
+        ctx.fill();
+    }
+    
+    function drawArrow(ctx, fromX, fromY, toX, toY, color, width) {
+        const headlen = 10;
+        const dx = toX - fromX;
+        const dy = toY - fromY;
+        const angle = Math.atan2(dy, dx);
+        
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(toX, toY);
+        ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+        ctx.stroke();
+    }
+    
+    function resizeCanvas(canvas) {
+        const container = canvas.parentElement;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = (rect.width * 0.6) * dpr;
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.width * 0.6}px`;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+    }
+    
+    window.addEventListener('load', () => {
+        initPart1();
+    });
+
+    window.addEventListener('resize', () => {
+        const activeTab = document.querySelector('.tab-content.active').id;
+        if (activeTab === 'lawOfReflection') initPart1();
+        else if (activeTab === 'specularDiffuse') initPart2();
+        else if (activeTab === 'planeMirror') initPart3();
+    });
+
+</script>
+</body>
+</html>
